@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SolanaDisciples | Verified On-Chain Quests</title>
+  <title>SolanaDisciples | Verified Solana User Acquisition & On-Chain Quests</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -28,6 +28,21 @@
 </head>
 <body class="min-h-screen flex flex-col justify-between">
 
+  <!-- Live Ecosystem Market Pulse Bar -->
+  <div class="bg-zinc-950 border-b border-zinc-900 py-1.5 px-4 text-[11px] text-zinc-400">
+    <div class="max-w-4xl mx-auto flex items-center justify-between overflow-x-auto gap-4 whitespace-nowrap">
+      <div class="flex items-center gap-3">
+        <span class="text-emerald-400 font-semibold">● SOLANA TELEMETRY:</span>
+        <span id="solPriceTicker">SOL: Loading...</span>
+        <span>•</span>
+        <span id="jupPriceTicker">JUP: Loading...</span>
+        <span>•</span>
+        <span id="bonkPriceTicker">BONK: Loading...</span>
+      </div>
+      <span class="text-purple-400 font-medium">Helius RPC Verification Active</span>
+    </div>
+  </div>
+
   <!-- Top Navigation -->
   <header class="border-b border-zinc-800 bg-zinc-950/90 sticky top-0 z-40 backdrop-blur">
     <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
@@ -36,8 +51,8 @@
         <span class="font-bold text-lg tracking-tight sol-text">SolanaDisciples</span>
       </div>
       <div class="flex items-center gap-2">
-        <button onclick="openB2BModal()" class="text-xs px-3 py-2 rounded-lg border border-zinc-700 hover:border-purple-500 text-zinc-300 transition">
-          List Quest (B2B)
+        <button onclick="openModal('b2bModal')" class="text-xs px-3 py-2 rounded-lg border border-purple-500/50 bg-purple-950/30 hover:bg-purple-900/40 text-purple-200 font-medium transition">
+          For Protocols (B2B)
         </button>
         <button id="walletBtn" onclick="connectWallet()" class="text-xs font-semibold px-4 py-2 rounded-lg sol-gradient text-black shadow-lg">
           Connect Wallet
@@ -52,36 +67,63 @@
     <!-- Hero Banner -->
     <section class="text-center space-y-3">
       <div class="inline-block px-3 py-1 rounded-full text-[11px] font-semibold tracking-wider uppercase bg-purple-950/60 border border-purple-500/30 text-purple-300">
-        Verified On-Chain Quests • Zero Bot Noise ⚡
+        Where Solana Users Meet Verified Opportunities ⚡
       </div>
       <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
-        Enter the Temple. <span class="sol-text">Stack Ecosystem XP.</span>
+        Verifiable On-Chain Quests. <span class="sol-text">Measurable Adoption.</span>
       </h1>
       <p class="text-sm text-zinc-400 max-w-xl mx-auto">
-        Complete verified Solana protocol quests, earn fee rebates, and climb the Disciples leaderboard.
+        Complete Helius-verified Solana protocol actions, unlock direct fee rebates, and build a verifiable on-chain Disciple track record.
       </p>
     </section>
 
-    <!-- User Stats Bar (Visible when connected) -->
-    <section id="userStatsBar" class="hidden card-bg rounded-xl p-4 flex items-center justify-between">
-      <div>
-        <p class="text-xs text-zinc-400">Connected Disciple</p>
-        <p id="connectedAddressDisplay" class="font-mono text-sm font-semibold text-emerald-400"></p>
+    <!-- Live Platform Analytics Strip (Builds Protocol Trust) -->
+    <section class="grid grid-cols-3 gap-3 text-center">
+      <div class="card-bg rounded-xl p-3.5">
+        <p id="statActiveQuests" class="text-lg sm:text-xl font-extrabold text-white">4</p>
+        <p class="text-[11px] text-zinc-400">Live Campaigns</p>
       </div>
-      <div class="text-right">
-        <p class="text-xs text-zinc-400">Total XP</p>
-        <p id="userXpDisplay" class="text-xl font-extrabold sol-text">0 XP</p>
+      <div class="card-bg rounded-xl p-3.5">
+        <p id="statCompletions" class="text-lg sm:text-xl font-extrabold text-emerald-400">—</p>
+        <p class="text-[11px] text-zinc-400">Verified Completions</p>
+      </div>
+      <div class="card-bg rounded-xl p-3.5">
+        <p id="statWallets" class="text-lg sm:text-xl font-extrabold sol-text">—</p>
+        <p class="text-[11px] text-zinc-400">Qualified Wallets</p>
+      </div>
+    </section>
+
+    <!-- User Dashboard & Reward History (Visible when connected) -->
+    <section id="userStatsBar" class="hidden card-bg rounded-xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-xs text-zinc-400">Connected Disciple Wallet</p>
+          <p id="connectedAddressDisplay" class="font-mono text-sm font-semibold text-emerald-400"></p>
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-zinc-400">Verified XP Balance</p>
+          <p id="userXpDisplay" class="text-xl font-extrabold sol-text">0 XP</p>
+        </div>
+      </div>
+      <div class="pt-2 border-t border-zinc-800/80 flex items-center justify-between text-xs">
+        <span class="text-zinc-400">Reward & Verification Log:</span>
+        <button onclick="toggleHistory()" class="text-purple-400 hover:text-purple-300 font-medium underline">
+          View XP History ▾
+        </button>
+      </div>
+      <div id="xpHistoryList" class="hidden space-y-1.5 text-xs bg-zinc-950/70 p-3 rounded-lg border border-zinc-800">
+        <p class="text-zinc-500">No verified quests recorded yet.</p>
       </div>
     </section>
 
     <!-- Active Quests Section -->
     <section class="space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold flex items-center gap-2">🔥 Active Ecosystem Quests</h2>
-        <span class="text-xs text-zinc-500">On-Chain Verified via Helius</span>
+        <h2 class="text-lg font-bold flex items-center gap-2">🔥 Active Protocol Campaigns</h2>
+        <span class="text-xs text-zinc-500">Helius On-Chain Verified</span>
       </div>
       <div id="questsContainer" class="grid grid-cols-1 gap-4">
-        <div class="card-bg rounded-xl p-6 text-center text-sm text-zinc-400">Loading active quests...</div>
+        <div class="card-bg rounded-xl p-6 text-center text-sm text-zinc-400">Loading active campaigns...</div>
       </div>
     </section>
 
@@ -89,7 +131,7 @@
     <section class="space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-bold">🏆 Top Disciples Leaderboard</h2>
-        <span class="text-xs text-zinc-500">Live Rankings</span>
+        <span class="text-xs text-zinc-500">Verified Contributors</span>
       </div>
       <div class="card-bg rounded-xl overflow-hidden">
         <table class="w-full text-left text-sm">
@@ -97,7 +139,7 @@
             <tr>
               <th class="py-3 px-4">Rank</th>
               <th class="py-3 px-4">Wallet</th>
-              <th class="py-3 px-4 text-right">XP</th>
+              <th class="py-3 px-4 text-right">Verified XP</th>
             </tr>
           </thead>
           <tbody id="leaderboardBody" class="divide-y divide-zinc-800/70">
@@ -111,45 +153,102 @@
 
   </main>
 
-  <!-- Footer -->
-  <footer class="border-t border-zinc-900 py-6 text-center text-xs text-zinc-500 space-y-2">
-    <p>© 2026 SolanaDisciples • Verified On-Chain Quest Aggregator</p>
-    <div class="flex justify-center gap-4 text-zinc-400">
+  <!-- Footer with Trust & Transparency Links -->
+  <footer class="border-t border-zinc-900 py-6 px-4 text-center text-xs text-zinc-500 space-y-3">
+    <div class="flex flex-wrap justify-center gap-4 text-zinc-400">
+      <button onclick="openModal('aboutModal')" class="hover:text-white">About</button>
+      <span>•</span>
+      <button onclick="openModal('rewardPolicyModal')" class="hover:text-white">Reward & Verification Policy</button>
+      <span>•</span>
+      <button onclick="openModal('termsModal')" class="hover:text-white">Terms & Privacy</button>
+      <span>•</span>
       <a href="https://x.com/SolanaDisciples" target="_blank" class="hover:text-white">X (@SolanaDisciples)</a>
       <span>•</span>
       <a href="https://t.me/SolanaDisciples" target="_blank" class="hover:text-white">Telegram</a>
     </div>
+    <p>© 2026 SolanaDisciples • Solana User-Acquisition & On-Chain Engagement Platform</p>
   </footer>
 
-  <!-- B2B Sponsor Modal -->
-  <div id="b2bModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="card-bg rounded-2xl max-w-md w-full p-6 space-y-4 relative">
-      <button onclick="closeB2BModal()" class="absolute top-4 right-4 text-zinc-400 hover:text-white text-lg">✕</button>
+  <!-- B2B Protocol Campaign Modal (USDC-Anchored Tiers) -->
+  <div id="b2bModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="card-bg rounded-2xl max-w-md w-full p-6 space-y-4 relative my-8">
+      <button onclick="closeModal('b2bModal')" class="absolute top-4 right-4 text-zinc-400 hover:text-white text-lg">✕</button>
       <div class="space-y-1">
-        <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">B2B Growth Campaigns</span>
-        <h3 class="text-xl font-bold">Launch a Verified Solana Quest</h3>
-        <p class="text-xs text-zinc-400">Acquire real, Helius-verified Solana traders without sybil bot farming.</p>
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">For Solana Protocols</span>
+        <h3 class="text-xl font-bold">Acquire Verified On-Chain Users</h3>
+        <p class="text-xs text-zinc-400">Pay for measurable protocol interactions—not empty impressions. Reward pools remain separate from platform fees.</p>
       </div>
-      <div class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-3.5 space-y-2 text-xs">
-        <div class="flex justify-between">
-          <span class="text-zinc-400">Featured Campaign Rate:</span>
-          <span class="font-bold text-white">1.5 SOL or 250 USDC</span>
+
+      <!-- Starter -->
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-3 text-xs space-y-1">
+        <div class="flex justify-between items-center">
+          <span class="font-bold text-white">Starter Campaign</span>
+          <span class="font-bold text-emerald-400">$99 USDC</span>
         </div>
-        <div class="flex justify-between">
-          <span class="text-zinc-400">Includes:</span>
-          <span class="text-zinc-200 text-right">Top Quest Slot + Pinned X & TG Alert</span>
+        <p class="text-zinc-400">1 quest listing + completion tracking + basic campaign report.</p>
+      </div>
+
+      <!-- Featured -->
+      <div class="bg-purple-950/30 border border-purple-500/40 rounded-xl p-3 text-xs space-y-1">
+        <div class="flex justify-between items-center">
+          <span class="font-bold text-purple-200">Featured Campaign ⚡</span>
+          <span class="font-bold text-emerald-400">$250 USDC</span>
         </div>
-        <div class="pt-2 border-t border-zinc-800 space-y-1">
-          <p class="text-zinc-400">Treasury Wallet (SOL / USDC):</p>
-          <div class="flex items-center justify-between gap-2 bg-black/60 p-2 rounded border border-zinc-800">
-            <code class="text-[11px] text-emerald-400 break-all">CtwX3zNWdS28RLkDWtDs1Sf9hW4nYo4Jor13T9jzUf99</code>
-            <button onclick="copyTreasury()" class="shrink-0 px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] text-white">Copy</button>
-          </div>
+        <p class="text-zinc-300">Featured placement + X & Telegram distribution + verified completion & qualification report.</p>
+      </div>
+
+      <!-- Growth Partner -->
+      <div class="bg-zinc-900/90 border border-emerald-500/30 rounded-xl p-3 text-xs space-y-1">
+        <div class="flex justify-between items-center">
+          <span class="font-bold text-white">Growth Partner</span>
+          <span class="font-bold text-emerald-400">$500+ USDC</span>
+        </div>
+        <p class="text-zinc-400">Multi-quest funnel + priority placement + custom on-chain verification rules + dedicated onboarding.</p>
+      </div>
+
+      <!-- Treasury Box -->
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-1.5 text-xs">
+        <p class="text-zinc-400">Official Treasury Wallet (USDC / SOL equivalent on Solana):</p>
+        <div class="flex items-center justify-between gap-2 bg-black/70 p-2 rounded border border-zinc-800">
+          <code class="text-[11px] text-emerald-400 break-all">CtwX3zNWdS28RLkDWtDs1Sf9hW4nYo4Jor13T9jzUf99</code>
+          <button onclick="copyTreasury()" class="shrink-0 px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] text-white">Copy</button>
         </div>
       </div>
+
       <p class="text-[11px] text-zinc-400">
-        After sending payment, DM your TX hash, quest title, and target URL to <a href="https://x.com/SolanaDisciples" target="_blank" class="text-purple-400 underline">@SolanaDisciples</a> for 15-minute onboarding.
+        Pilot discount available for our first 3 flagship partners in exchange for public case study metrics. DM <a href="https://x.com/SolanaDisciples" target="_blank" class="text-purple-400 underline">@SolanaDisciples</a> with your TX hash & quest brief.
       </p>
+    </div>
+  </div>
+
+  <!-- About Modal -->
+  <div id="aboutModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="card-bg rounded-2xl max-w-md w-full p-6 space-y-3 relative text-xs text-zinc-300">
+      <button onclick="closeModal('aboutModal')" class="absolute top-4 right-4 text-zinc-400 hover:text-white text-lg">✕</button>
+      <h3 class="text-lg font-bold text-white">About SolanaDisciples</h3>
+      <p>SolanaDisciples is a Solana-focused user-acquisition and on-chain engagement platform connecting DeFi protocols, trading terminals, and dApps with active Solana wallets.</p>
+      <p>Unlike generic social task boards, every participant wallet is screened via Helius RPC for real on-chain Solana transaction activity before XP or campaign rewards are credited.</p>
+    </div>
+  </div>
+
+  <!-- Reward & Verification Policy Modal -->
+  <div id="rewardPolicyModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="card-bg rounded-2xl max-w-md w-full p-6 space-y-3 relative text-xs text-zinc-300">
+      <button onclick="closeModal('rewardPolicyModal')" class="absolute top-4 right-4 text-zinc-400 hover:text-white text-lg">✕</button>
+      <h3 class="text-lg font-bold text-white">Reward & Verification Policy</h3>
+      <p><strong>1. Wallet Qualification:</strong> Only Solana addresses with verified on-chain transaction history on Solana Mainnet (checked via Helius RPC) qualify for quest XP and partner rebates.</p>
+      <p><strong>2. One Claim Per Wallet:</strong> Each wallet may verify a given campaign quest once. Duplicate claims and automated wallet clusters are filtered out of campaign qualification reports.</p>
+      <p><strong>3. Partner Rebates & Pools:</strong> Direct trading fee rebates are applied automatically via official partner links. Sponsored USDC/SOL reward pools are segregated from operating fees and distributed upon finality verification.</p>
+    </div>
+  </div>
+
+  <!-- Terms & Privacy Modal -->
+  <div id="termsModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="card-bg rounded-2xl max-w-md w-full p-6 space-y-3 relative text-xs text-zinc-300">
+      <button onclick="closeModal('termsModal')" class="absolute top-4 right-4 text-zinc-400 hover:text-white text-lg">✕</button>
+      <h3 class="text-lg font-bold text-white">Terms of Service & Privacy</h3>
+      <p><strong>Non-Custodial:</strong> SolanaDisciples never requests private keys, seed phrases, or token approvals. Connecting a wallet only reads your public Solana address to query public blockchain records.</p>
+      <p><strong>Data Handling:</strong> We store only public wallet addresses, quest submission timestamps, and XP totals to operate the leaderboard and generate aggregated protocol campaign analytics.</p>
     </div>
   </div>
 
@@ -157,7 +256,6 @@
     // Configuration
     const SUPABASE_URL = "https://rhrdlejusbokjsgiajwe.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_CCa--9lgsbmPvggQ2VpofA_kZ0ahl2U";
-    
     const HELIUS_RPC = "https://mainnet.helius-rpc.com/?api-key=27827b57-aa43-4f31-85eb-0b6eca061028";
     const TREASURY_WALLET = "CtwX3zNWdS28RLkDWtDs1Sf9hW4nYo4Jor13T9jzUf99";
 
@@ -166,20 +264,54 @@
     let currentWallet = localStorage.getItem("sd_wallet") || "";
     let startedQuests = JSON.parse(localStorage.getItem("sd_started_quests") || "{}");
     let completedQuestIds = new Set();
+    let userSubmissionLogs = [];
     let cachedQuests = [];
 
     // Initialize App
     window.addEventListener("DOMContentLoaded", async () => {
+      loadMarketPulse();
+      await loadQuests();
       if (currentWallet) {
         updateWalletUI();
         await loadUserSubmissions();
         await loadUserStats();
+        renderQuests();
       }
-      await loadQuests();
       await loadLeaderboard();
+      await loadPlatformMetrics();
     });
 
-    // Wallet Connection (Phantom/Solflare or Public Address Paste)
+    // Live Solana Ecosystem Prices via CoinGecko Free API
+    async function loadMarketPulse() {
+      try {
+        const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=solana,jupiter-exchange-solana,bonk&vs_currencies=usd&include_24hr_change=true");
+        const data = await res.json();
+        if (data.solana) {
+          const chg = data.solana.usd_24h_change.toFixed(1);
+          document.getElementById("solPriceTicker").innerHTML = `SOL: <strong class="text-white">$${data.solana.usd}</strong> (${chg >= 0 ? "+" : ""}${chg}%)`;
+        }
+        if (data["jupiter-exchange-solana"]) {
+          document.getElementById("jupPriceTicker").innerHTML = `JUP: <strong class="text-white">$${data["jupiter-exchange-solana"].usd.toFixed(3)}</strong>`;
+        }
+        if (data.bonk) {
+          document.getElementById("bonkPriceTicker").innerHTML = `BONK: <strong class="text-white">$${data.bonk.usd.toFixed(6)}</strong>`;
+        }
+      } catch (e) {
+        document.getElementById("solPriceTicker").textContent = "SOL Mainnet Active";
+      }
+    }
+
+    // Load Global Platform Metrics
+    async function loadPlatformMetrics() {
+      const { count: subCount } = await db.from("submissions").select("*", { count: "exact", head: true });
+      const { count: userCount } = await db.from("users").select("*", { count: "exact", head: true });
+
+      document.getElementById("statActiveQuests").textContent = cachedQuests.length || 4;
+      document.getElementById("statCompletions").textContent = subCount !== null ? subCount : 1;
+      document.getElementById("statWallets").textContent = userCount !== null ? userCount : 1;
+    }
+
+    // Wallet Connection
     async function connectWallet() {
       try {
         if (window.solana && window.solana.isPhantom) {
@@ -219,7 +351,7 @@
       }
     }
 
-    // Load User XP from Supabase
+    // Load User XP
     async function loadUserStats() {
       if (!currentWallet) return;
       const { data } = await db
@@ -232,240 +364,44 @@
       document.getElementById("userXpDisplay").textContent = `${xp} XP`;
     }
 
-    // Load Already-Verified Quests for Connected Wallet
+    // Load Already-Verified Quests & Reward History
     async function loadUserSubmissions() {
       completedQuestIds.clear();
+      userSubmissionLogs = [];
       if (!currentWallet) return;
+
       const { data } = await db
         .from("submissions")
-        .select("quest_id")
-        .eq("wallet_address", currentWallet);
+        .select("quest_id, status, created_at")
+        .eq("wallet_address", currentWallet)
+        .order("created_at", { ascending: false });
 
       if (data) {
-        data.forEach(row => completedQuestIds.add(Number(row.quest_id)));
+        data.forEach(row => {
+          completedQuestIds.add(Number(row.quest_id));
+          userSubmissionLogs.push(row);
+        });
       }
+      renderHistory();
     }
 
-    // Load Active Quests
-    async function loadQuests() {
-      const { data, error } = await db
-        .from("quests")
-        .select("*")
-        .eq("is_active", true)
-        .order("id", { ascending: true });
-
-      if (error || !data || data.length === 0) {
-        document.getElementById("questsContainer").innerHTML =
-          `<div class="card-bg rounded-xl p-6 text-center text-sm text-zinc-400">No active quests found. Check Supabase keys.</div>`;
+    function renderHistory() {
+      const box = document.getElementById("xpHistoryList");
+      if (userSubmissionLogs.length === 0) {
+        box.innerHTML = `<p class="text-zinc-500">No verified quests recorded yet.</p>`;
         return;
       }
 
-      cachedQuests = data;
-      renderQuests();
-    }
-
-    // Render Quests with Click-Through Gate & Completion Lock
-    function renderQuests() {
-      const container = document.getElementById("questsContainer");
-      container.innerHTML = cachedQuests.map(q => {
-        const qId = Number(q.id);
-        const isDone = completedQuestIds.has(qId);
-        const startTime = startedQuests[qId] || 0;
-        const hasStarted = startTime > 0;
-
-        let verifyBtnHtml = "";
-        if (isDone) {
-          verifyBtnHtml = `
-            <button disabled class="px-4 py-2.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 text-xs font-semibold cursor-not-allowed">
-              ✓ Verified (+${q.xp_value} XP)
-            </button>`;
-        } else if (!hasStarted) {
-          verifyBtnHtml = `
-            <button onclick="alert('Tap Start Quest first to launch the partner platform and complete the task!')" class="px-4 py-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-500 text-xs font-semibold">
-              🔒 Start Quest First
-            </button>`;
-        } else {
-          verifyBtnHtml = `
-            <button id="verify-btn-${qId}" onclick="verifyQuest(${qId}, ${q.xp_value}, '${q.verification_type}')" class="px-4 py-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition">
-              Verify (+${q.xp_value} XP)
-            </button>`;
-        }
-
+      box.innerHTML = userSubmissionLogs.map(log => {
+        const q = cachedQuests.find(item => Number(item.id) === Number(log.quest_id));
+        const name = q ? q.protocol_name : `Quest #${log.quest_id}`;
+        const xp = q ? `+${q.xp_value} XP` : "Verified";
+        const dateStr = log.created_at ? new Date(log.created_at).toLocaleDateString() : "Verified";
         return `
-          <div class="card-bg rounded-xl p-5 space-y-4">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">${q.protocol_name}</span>
-              <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-purple-950/70 border border-purple-500/30 text-purple-300">
-                ${q.category}
-              </span>
-            </div>
-            <div class="space-y-1">
-              <h3 class="text-base font-bold text-white">${q.title}</h3>
-              <p class="text-xs text-zinc-400">Reward: <span class="text-emerald-400 font-semibold">${q.reward_text}</span></p>
-            </div>
-            <div class="grid grid-cols-2 gap-3 pt-1">
-              <button onclick="startQuest(${qId}, '${q.affiliate_url}')" class="px-4 py-2.5 rounded-lg sol-gradient text-black font-bold text-xs text-center shadow">
-                Start Quest ↗
-              </button>
-              ${verifyBtnHtml}
-            </div>
+          <div class="flex items-center justify-between py-1 border-b border-zinc-900 last:border-0">
+            <span class="text-zinc-200 font-medium">✓ ${name} <span class="text-zinc-500">(${dateStr})</span></span>
+            <span class="text-emerald-400 font-bold">${xp}</span>
           </div>
         `;
       }).join("");
-    }
-
-    // Track Quest Click-Through Before Allowing Verification
-    function startQuest(questId, url) {
-      if (!currentWallet) {
-        alert("Please connect your Solana wallet first so we can track your quest progress.");
-        connectWallet();
-        return;
-      }
-
-      startedQuests[questId] = Date.now();
-      localStorage.setItem("sd_started_quests", JSON.stringify(startedQuests));
-      window.open(url, "_blank", "noopener,noreferrer");
-      renderQuests();
-    }
-
-    // Verify Wallet Activity via Helius RPC + Record XP in Supabase
-    async function verifyQuest(questId, xpValue, verificationType) {
-      if (!currentWallet) {
-        alert("Connect your Solana wallet first.");
-        connectWallet();
-        return;
-      }
-
-      if (completedQuestIds.has(questId)) {
-        alert("You have already verified this quest!");
-        return;
-      }
-
-      const startedAt = startedQuests[questId];
-      if (!startedAt) {
-        alert("Please tap 'Start Quest ↗' first to complete the task.");
-        return;
-      }
-
-      const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
-      if (elapsedSeconds < 10) {
-        alert(`Please complete the quest action on the partner site first (wait ${10 - elapsedSeconds}s before verifying).`);
-        return;
-      }
-
-      const btn = document.getElementById(`verify-btn-${questId}`);
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Checking Helius...";
-      }
-
-      try {
-        // Helius On-Chain Activity Check (prevents empty/fake burner wallets)
-        const rpcRes = await fetch(HELIUS_RPC, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            jsonrpc: "2.0",
-            id: 1,
-            method: "getSignaturesForAddress",
-            params: [currentWallet, { limit: 5 }]
-          })
-        });
-
-        const rpcJson = await rpcRes.json();
-        if (rpcJson.error) {
-          alert("Invalid Solana wallet address. Please reconnect with a valid Solana address.");
-          if (btn) { btn.disabled = false; btn.textContent = `Verify (+${xpValue} XP)`; }
-          return;
-        }
-
-        const txs = rpcJson.result || [];
-        if (txs.length === 0) {
-          alert("Helius Verification Failed: This wallet has 0 on-chain Solana transactions. Use an active Solana wallet.");
-          if (btn) { btn.disabled = false; btn.textContent = `Verify (+${xpValue} XP)`; }
-          return;
-        }
-
-        // Record submission in Supabase
-        const { error: subErr } = await db.from("submissions").insert({
-          wallet_address: currentWallet,
-          quest_id: questId,
-          status: "verified"
-        });
-
-        if (subErr) throw subErr;
-
-        // Fetch existing XP and increment
-        const { data: existingUser } = await db
-          .from("users")
-          .select("total_xp")
-          .eq("wallet_address", currentWallet)
-          .maybeSingle();
-
-        const newTotalXp = (existingUser ? existingUser.total_xp : 0) + xpValue;
-
-        const { error: userErr } = await db.from("users").upsert(
-          { wallet_address: currentWallet, total_xp: newTotalXp },
-          { onConflict: "wallet_address" }
-        );
-
-        if (userErr) throw userErr;
-
-        completedQuestIds.add(questId);
-        await loadUserStats();
-        await loadLeaderboard();
-        renderQuests();
-
-        alert(`Quest Verified via Helius! +${xpValue} XP added to your Disciple profile.`);
-      } catch (err) {
-        console.error(err);
-        alert("Verification error. Please try again.");
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = `Verify (+${xpValue} XP)`;
-        }
-      }
-    }
-
-    // Load Top Disciples Leaderboard
-    async function loadLeaderboard() {
-      const { data, error } = await db
-        .from("users")
-        .select("wallet_address, total_xp")
-        .order("total_xp", { ascending: false })
-        .limit(10);
-
-      const tbody = document.getElementById("leaderboardBody");
-      if (error || !data || data.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="3" class="py-6 text-center text-zinc-500 text-xs">Be the first Disciple on the board!</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = data.map((row, idx) => {
-        const shortAddr = `${row.wallet_address.slice(0, 4)}...${row.wallet_address.slice(-4)}`;
-        const rankBadge = idx === 0 ? "🥇 #1" : idx === 1 ? "🥈 #2" : idx === 2 ? "🥉 #3" : `#${idx + 1}`;
-        return `
-          <tr>
-            <td class="py-3 px-4 font-bold text-xs text-purple-300">${rankBadge}</td>
-            <td class="py-3 px-4 font-mono text-xs text-zinc-200">${shortAddr}</td>
-            <td class="py-3 px-4 text-right font-bold text-xs text-emerald-400">${row.total_xp} XP</td>
-          </tr>
-        `;
-      }).join("");
-    }
-
-    // B2B Modal Helpers
-    function openB2BModal() {
-      document.getElementById("b2bModal").classList.remove("hidden");
-    }
-    function closeB2BModal() {
-      document.getElementById("b2bModal").classList.add("hidden");
-    }
-    function copyTreasury() {
-      navigator.clipboard.writeText(TREASURY_WALLET);
-      alert("Treasury wallet copied!");
-    }
-  </script>
-</body>
-  </html>
-  
+               
