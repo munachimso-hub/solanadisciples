@@ -1,142 +1,286 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SolanaDisciples | On-Chain Quest & Protocol Growth Engine</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body { background:#07070a; color:#f4f4f5; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-    .sol-grad { background:linear-gradient(135deg,#9945FF 0%,#14F195 100%); }
-    .sol-text { background:linear-gradient(135deg,#9945FF 0%,#14F195 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
-    .card { background:#121218; border:1px solid #24242e; }
-  </style>
-</head>
-<body class="min-h-screen flex flex-col justify-between">
-  <div class="bg-zinc-950 border-b border-zinc-900 py-1.5 px-4 text-[11px] text-zinc-400">
-    <div class="max-w-5xl mx-auto flex items-center justify-between gap-3 overflow-x-auto whitespace-nowrap">
-      <div><span class="text-emerald-400 font-bold">● LIVE:</span> <span id="solTicker">SOL Mainnet</span> • <span id="jupTicker">JUP</span></div>
-      <span class="text-purple-400">Server-Side Helius Verification</span>
+const SB_URL = "https://rhrdlejusbokjsgiajwe.supabase.co/rest/v1";
+const SB_KEY = "sb_publishable_CCa--9lgsbmPvggQ2VpofA_kZ0ahl2U";
+const TREASURY = "CtwX3zNWdS28RLkDWtDs1Sf9hW4nYo4Jor13T9jzUf99";
+const HEADERS = { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json" };
+
+let wallet = localStorage.getItem("sd_wallet") || "";
+let started = JSON.parse(localStorage.getItem("sd_started_quests") || "{}");
+let doneIds = new Set(), quests = [], cat = "ALL", activeVerifyQuest = null;
+const el = id => document.getElementById(id);
+
+function notify(msg, isErr = false) {
+  let t = el("sdToast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "sdToast";
+    document.body.appendChild(t);
+  }
+  t.className = `fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl text-xs font-semibold shadow-2xl border max-w-sm w-[92%] text-center transition ${
+    isErr ? "bg-red-950/95 border-red-500/50 text-red-200" : "bg-zinc-900/95 border-emerald-500/50 text-emerald-300"
+  }`;
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.add("hidden"), 4000);
+}
+
+function extractTxHash(raw) {
+  const clean = raw.trim();
+  const match = clean.match(/([1-9A-HJ-NP-Za-km-z]{64,95})/);
+  return match ? match[1] : clean;
+}
+
+async function sbGet(path) {
+  const r = await fetch(SB_URL + path, { headers: HEADERS });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+async function sbPost(path, body, prefer = "return=minimal") {
+  const r = await fetch(SB_URL + path, { method: "POST", headers: { ...HEADERS, "Prefer": prefer }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(await r.text());
+}
+async function sbPatch(path, body) {
+  await fetch(SB_URL + path, { method: "PATCH", headers: HEADERS, body: JSON.stringify(body) }).catch(() => {});
+}
+
+// Create clean Verification Modal dynamically so index.html stays lightweight
+const vModal = document.createElement("div");
+vModal.id = "verifyModal";
+vModal.className = "hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4";
+vModal.innerHTML = `
+  <div class="card rounded-2xl max-w-md w-full p-5 space-y-4 relative border-emerald-500/30 text-xs">
+    <button id="closeVerifyBtn" class="absolute top-4 right-4 text-zinc-400 hover:text-white text-lg">✕</button>
+    <div class="space-y-1">
+      <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">On-Chain Proof of Action</span>
+      <h3 id="vQuestTitle" class="text-base font-extrabold text-white">Verify Quest</h3>
+      <p class="text-zinc-400">Paste your Solana Transaction Signature or Solscan TX link from completing this quest.</p>
     </div>
+    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-1 text-[11px] text-zinc-400">
+      <p class="text-zinc-300 font-semibold">Where to find your TX Signature:</p>
+      <p>1. Open your wallet (Phantom / Solflare / Trojan) → <strong>Activity / History</strong>.</p>
+      <p>2. Tap your completed transaction → copy the <strong>Signature</strong> or <strong>Solscan link</strong>.</p>
+    </div>
+    <form id="verifyTxForm" class="space-y-3">
+      <input id="vTxInput" required placeholder="Paste TX signature or https://solscan.io/tx/..." class="w-full bg-zinc-950 border border-zinc-700 focus:border-emerald-400 outline-none rounded-xl p-3 text-white font-mono text-[11px]" />
+      <button type="submit" id="vSubmitBtn" class="w-full py-3 rounded-xl sol-grad text-black font-extrabold text-xs shadow-lg">
+        Confirm On-Chain & Claim XP ⚡
+      </button>
+    </form>
   </div>
+`;
+document.body.appendChild(vModal);
 
-  <header class="border-b border-zinc-800 bg-zinc-950/90 sticky top-0 z-40">
-    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <div class="w-8 h-8 rounded-xl sol-grad flex items-center justify-center font-black text-black text-xs">SD</div>
-        <span class="font-bold text-lg sol-text">SolanaDisciples</span>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="openAdvBtn" class="text-xs px-3 py-2 rounded-lg border border-purple-500/50 bg-purple-950/40 text-purple-200 font-semibold">Advertiser Portal</button>
-        <button id="walletBtn" class="text-xs font-bold px-3.5 py-2 rounded-lg sol-grad text-black">Connect Wallet</button>
-      </div>
-    </div>
-  </header>
+el("closeVerifyBtn").onclick = () => vModal.classList.add("hidden");
+el("openAdvBtn").onclick = () => el("advModal").classList.remove("hidden");
+el("closeAdvBtn").onclick = () => el("advModal").classList.add("hidden");
+el("copyBtn").onclick = () => { navigator.clipboard.writeText(TREASURY); notify("Treasury wallet copied!"); };
+el("pkgSel").onchange = e => el("amtTxt").textContent = "$" + e.target.value.split("|")[1] + " USDC";
+el("histBtn").onclick = () => el("histList").classList.toggle("hidden");
 
-  <main class="max-w-5xl mx-auto w-full px-4 py-6 space-y-7">
-    <section class="text-center space-y-2">
-      <span class="inline-block px-3 py-1 rounded-full text-[11px] font-semibold uppercase bg-purple-950/60 border border-purple-500/30 text-purple-300">⚡ Verified Solana User Acquisition & Quest Hub</span>
-      <h1 class="text-2xl sm:text-4xl font-extrabold">Complete Verified Quests. <span class="sol-text">Earn Ecosystem Value.</span></h1>
-      <p class="text-xs sm:text-sm text-zinc-400 max-w-xl mx-auto">Discover Solana protocols, unlock trading fee rebates, and build a verifiable on-chain rank.</p>
-    </section>
+el("tabLaunch").onclick = () => { el("advForm").classList.remove("hidden"); el("advAnalytics").classList.add("hidden"); };
+el("tabStats").onclick = async () => {
+  el("advForm").classList.add("hidden");
+  el("advAnalytics").classList.remove("hidden");
+  if (!wallet) return el("advAnalytics").innerHTML = "<p class='text-zinc-500 text-center py-4'>Connect wallet first.</p>";
+  try {
+    const data = await sbGet(`/quests?advertiser_wallet=eq.${wallet}&select=*`);
+    el("advAnalytics").innerHTML = (!data || !data.length)
+      ? "<p class='text-zinc-500 text-center py-4'>No campaigns launched yet.</p>"
+      : data.map(q => `<div class='bg-zinc-950 border border-zinc-800 p-3 rounded-xl'><div class='font-bold text-white'>${q.protocol_name}</div><div class='text-zinc-400'>${q.title}</div><div class='text-emerald-400 mt-1'>Clicks: ${q.clicks_count||0} • Verified: ${q.completions_count||0}</div></div>`).join("");
+  } catch (e) { el("advAnalytics").innerHTML = "<p class='text-red-400 text-center py-4'>Error loading analytics.</p>"; }
+};
 
-    <section class="grid grid-cols-3 gap-3 text-center">
-      <div class="card rounded-xl p-3"><p id="statQuests" class="text-xl font-extrabold">—</p><p class="text-[11px] text-zinc-400">Active Campaigns</p></div>
-      <div class="card rounded-xl p-3"><p id="statComps" class="text-xl font-extrabold text-emerald-400">—</p><p class="text-[11px] text-zinc-400">Verified Completions</p></div>
-      <div class="card rounded-xl p-3"><p id="statWallets" class="text-xl font-extrabold sol-text">—</p><p class="text-[11px] text-zinc-400">Qualified Wallets</p></div>
-    </section>
+document.querySelectorAll(".cat-btn").forEach(b => b.onclick = () => {
+  cat = b.dataset.cat;
+  document.querySelectorAll(".cat-btn").forEach(x => x.className = "cat-btn px-3 py-1 rounded-lg bg-zinc-900 text-zinc-400");
+  b.className = "cat-btn px-3 py-1 rounded-lg font-semibold sol-grad text-black";
+  renderQuests();
+});
 
-    <section id="userBar" class="hidden card rounded-2xl p-4 space-y-3 border-purple-500/30">
-      <div class="flex items-center justify-between">
-        <div>
-          <span id="rankBadge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40">Initiate</span>
-          <p id="addrTxt" class="font-mono text-sm font-semibold mt-1"></p>
-        </div>
-        <div class="text-right">
-          <p class="text-xs text-zinc-400">Verified XP</p>
-          <p id="xpTxt" class="text-2xl font-black sol-text">0 XP</p>
-        </div>
-      </div>
-      <div class="w-full h-2 rounded-full bg-zinc-900 overflow-hidden"><div id="xpBar" class="h-full sol-grad" style="width:0%"></div></div>
-      <div class="flex justify-between text-xs pt-1 border-t border-zinc-800">
-        <span class="text-zinc-400">Completed: <strong id="qCount" class="text-white">0</strong></span>
-        <button id="histBtn" class="text-purple-400 underline">Reward History ▾</button>
-      </div>
-      <div id="histList" class="hidden text-xs bg-zinc-950 p-3 rounded-xl border border-zinc-800 space-y-1"></div>
-    </section>
+el("walletBtn").onclick = async () => {
+  if (window.solana?.isPhantom) {
+    const r = await window.solana.connect();
+    wallet = r.publicKey.toString();
+  } else {
+    const inp = prompt("Enter your Solana public wallet address:");
+    if (!inp || inp.trim().length < 32) return notify("Please enter a valid Solana address.", true);
+    wallet = inp.trim();
+  }
+  localStorage.setItem("sd_wallet", wallet);
+  notify("Wallet connected!");
+  await refreshUser();
+  renderQuests();
+};
 
-    <section class="space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-lg font-bold">🔥 Ecosystem Campaigns</h2>
-        <div class="flex gap-1.5 text-xs">
-          <button data-cat="ALL" class="cat-btn px-3 py-1 rounded-lg font-semibold sol-grad text-black">All</button>
-          <button data-cat="Trading Bot" class="cat-btn px-3 py-1 rounded-lg bg-zinc-900 text-zinc-400">Bots</button>
-          <button data-cat="DeFi" class="cat-btn px-3 py-1 rounded-lg bg-zinc-900 text-zinc-400">DeFi</button>
-          <button data-cat="Sponsored" class="cat-btn px-3 py-1 rounded-lg bg-zinc-900 text-zinc-400">Sponsored ⚡</button>
-        </div>
-      </div>
-      <div id="questsBox" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="card rounded-xl p-6 text-center text-xs text-zinc-400 md:col-span-2">Loading campaigns...</div>
-      </div>
-    </section>
+// Handle User TX Verification Modal Submit
+el("verifyTxForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!activeVerifyQuest || !wallet) return;
+  const txSig = extractTxHash(el("vTxInput").value);
+  if (txSig.length < 60) return notify("Paste a valid Solana TX signature or Solscan link.", true);
 
-    <section class="space-y-3">
-      <h2 class="text-lg font-bold">🏆 Top Disciples Leaderboard</h2>
-      <div class="card rounded-2xl overflow-hidden">
-        <table class="w-full text-left text-xs">
-          <thead class="bg-purple-950/40 uppercase text-zinc-400 border-b border-zinc-800">
-            <tr><th class="py-3 px-4">Rank</th><th class="py-3 px-4">Disciple</th><th class="py-3 px-4 text-right">Verified XP</th></tr>
-          </thead>
-          <tbody id="lbBody" class="divide-y divide-zinc-800/70">
-            <tr><td colspan="3" class="py-6 text-center text-zinc-500">Loading leaderboard...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </main>
+  const btn = el("vSubmitBtn");
+  btn.disabled = true;
+  btn.textContent = "Verifying on Solana Mainnet...";
 
-  <footer class="border-t border-zinc-900 py-5 px-4 text-center text-xs text-zinc-500 space-y-2">
-    <div class="flex justify-center gap-4 text-zinc-400">
-      <button onclick="alert('SolanaDisciples connects Solana protocols with Helius-verified on-chain users.')" class="hover:text-white">About</button>
-      <button onclick="alert('Only wallets with verified Solana Mainnet history qualify for XP and partner rebates.')" class="hover:text-white">Policy</button>
-      <a href="https://x.com/SolanaDisciples" target="_blank" class="hover:text-white">X (@SolanaDisciples)</a>
-      <a href="https://t.me/SolanaDisciples" target="_blank" class="hover:text-white">Telegram</a>
-    </div>
-    <p>© 2026 SolanaDisciples</p>
-  </footer>
+  try {
+    const vr = await fetch("/api/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ txSignature: txSig })
+    });
+    const vj = await vr.json();
+    if (!vj.verified) throw new Error(vj.error || "Transaction not found or failed on Solana.");
 
-  <div id="advModal" class="hidden fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4 overflow-y-auto">
-    <div class="card rounded-2xl max-w-md w-full p-5 space-y-3 relative my-6 border-purple-500/40 text-xs">
-      <button id="closeAdvBtn" class="absolute top-4 right-4 text-zinc-400 text-lg">✕</button>
-      <h3 class="text-lg font-extrabold text-white">Self-Serve Advertiser Portal</h3>
-      <div class="grid grid-cols-2 gap-2 bg-zinc-950 p-1 rounded-xl">
-        <button id="tabLaunch" class="py-1.5 rounded-lg font-bold sol-grad text-black">+ Launch Quest</button>
-        <button id="tabStats" class="py-1.5 rounded-lg text-zinc-400">📊 My Analytics</button>
-      </div>
-      <form id="advForm" class="space-y-2.5">
-        <select id="pkgSel" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white font-semibold">
-          <option value="Starter|99|150">Starter — $99 USDC (150 XP Quest)</option>
-          <option value="Featured|250|250" selected>Featured — $250 USDC (Top Slot + X/TG Blast)</option>
-          <option value="Growth|500|400">Growth Partner — $500 USDC (Priority Banner)</option>
-        </select>
-        <input id="advName" required placeholder="Protocol Name (e.g. Kamino)" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white" />
-        <input id="advTitle" required placeholder="Quest Action (e.g. Swap $25+ on DEX)" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white" />
-        <input id="advUrl" type="url" required placeholder="Target URL (https://...)" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white" />
-        <input id="advReward" required placeholder="User Reward (e.g. 250 XP + 15% Rebate)" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white" />
-        <div class="bg-zinc-950 border border-emerald-500/30 rounded-lg p-2.5 space-y-1">
-          <div class="flex justify-between"><span class="text-zinc-400">Send USDC/SOL to Treasury:</span><span id="amtTxt" class="text-emerald-400 font-bold">$250 USDC</span></div>
-          <div class="flex items-center justify-between gap-2 bg-black p-1.5 rounded">
-            <code class="text-[10px] text-emerald-400 break-all">CtwX3zNWdS28RLkDWtDs1Sf9hW4nYo4Jor13T9jzUf99</code>
-            <button type="button" id="copyBtn" class="px-2 py-1 bg-zinc-800 rounded text-[10px]">Copy</button>
-          </div>
-        </div>
-        <input id="advTx" required placeholder="Paste Solana Payment TX Signature..." class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white font-mono text-[11px]" />
-        <button type="submit" id="pubBtn" class="w-full py-2.5 rounded-xl sol-grad text-black font-extrabold">Verify On-Chain & Publish Now ⚡</button>
-      </form>
-      <div id="advAnalytics" class="hidden space-y-2 max-h-64 overflow-y-auto"></div>
-    </div>
-  </div>
+    // 1. Ensure user exists first (prevents foreign-key error)
+    const u = await sbGet(`/users?wallet_address=eq.${wallet}&select=total_xp`);
+    const currXp = (u && u[0]) ? u[0].total_xp : 0;
+    await sbPost("/users?on_conflict=wallet_address", { wallet_address: wallet, total_xp: currXp }, "resolution=merge-duplicates");
 
-  <script src="/app.js"></script>
-</body>
-  </html>
+    // 2. Record quest completion
+    await sbPost("/submissions", { wallet_address: wallet, quest_id: Number(activeVerifyQuest.id), status: "verified" });
+
+    // 3. Award XP & update campaign completion counter
+    const nxtXp = currXp + Number(activeVerifyQuest.xp_value);
+    await sbPost("/users?on_conflict=wallet_address", { wallet_address: wallet, total_xp: nxtXp }, "resolution=merge-duplicates");
+    await sbPatch(`/quests?id=eq.${activeVerifyQuest.id}`, { completions_count: (activeVerifyQuest.completions_count || 0) + 1 });
+
+    vModal.classList.add("hidden");
+    el("verifyTxForm").reset();
+    notify(`Verified via Helius! +${activeVerifyQuest.xp_value} XP added.`);
+    await loadAll();
+  } catch (err) {
+    notify(err.message.includes("duplicate") ? "You already claimed this quest!" : err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Confirm On-Chain & Claim XP ⚡";
+  }
+};
+
+// Handle Advertiser Self-Serve Launch
+el("advForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!wallet) return notify("Connect your wallet first.", true);
+  el("pubBtn").disabled = true; el("pubBtn").textContent = "Verifying TX...";
+  try {
+    const [tier, amt, xp] = el("pkgSel").value.split("|");
+    const tx = extractTxHash(el("advTx").value);
+    const vr = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ txSignature: tx }) });
+    const vj = await vr.json();
+    if (!vj.verified) throw new Error(vj.error || "Payment TX not verified.");
+
+    await sbPost("/advertiser_orders", {
+      advertiser_wallet: wallet, protocol_name: el("advName").value.trim(), quest_title: el("advTitle").value.trim(),
+      category: "Sponsored", target_url: el("advUrl").value.trim(), reward_text: el("advReward").value.trim(),
+      package_tier: tier, amount_usdc: Number(amt), tx_signature: tx
+    });
+    await sbPost("/quests", {
+      protocol_name: el("advName").value.trim(), title: el("advTitle").value.trim(), category: "Sponsored",
+      reward_text: el("advReward").value.trim(), xp_value: Number(xp), affiliate_url: el("advUrl").value.trim(),
+      verification_type: "tx_count", is_sponsored_b2b: true, is_active: true, advertiser_wallet: wallet, tx_signature: tx
+    });
+    notify("Campaign verified and LIVE!");
+    el("advForm").reset();
+    el("advModal").classList.add("hidden");
+    await loadAll();
+  } catch (err) { notify(err.message, true); }
+  el("pubBtn").disabled = false; el("pubBtn").textContent = "Verify On-Chain & Publish Now ⚡";
+};
+
+async function refreshUser() {
+  if (!wallet) return;
+  el("walletBtn").textContent = wallet.slice(0,4) + "..." + wallet.slice(-4);
+  el("userBar").classList.remove("hidden");
+  el("addrTxt").textContent = wallet.slice(0,6) + "..." + wallet.slice(-6);
+
+  const u = await sbGet(`/users?wallet_address=eq.${wallet}&select=total_xp`);
+  const xp = (u && u[0]) ? u[0].total_xp : 0;
+  el("xpTxt").textContent = xp + " XP";
+  el("rankBadge").textContent = xp >= 1000 ? "High Disciple" : xp >= 500 ? "Acolyte" : "Initiate";
+  el("xpBar").style.width = Math.min(100, Math.round((xp / 500) * 100)) + "%";
+
+  const s = await sbGet(`/submissions?wallet_address=eq.${wallet}&select=quest_id,created_at`);
+  doneIds = new Set((s || []).map(x => Number(x.quest_id)));
+  el("qCount").textContent = doneIds.size;
+  el("histList").innerHTML = (s && s.length)
+    ? s.map(x => `<div>✓ Quest #${x.quest_id} verified</div>`).join("")
+    : "<div class='text-zinc-500'>No verified quests yet.</div>";
+}
+
+function renderQuests() {
+  const list = cat === "ALL" ? quests : quests.filter(q => q.category === cat);
+  if (!list.length) { el("questsBox").innerHTML = "<div class='card rounded-xl p-6 text-center text-xs text-zinc-400 md:col-span-2'>No quests in this category.</div>"; return; }
+  el("questsBox").innerHTML = "";
+  list.forEach(q => {
+    const id = Number(q.id), done = doneIds.has(id), st = started[id] > 0;
+    const card = document.createElement("div");
+    card.className = "card rounded-2xl p-5 flex flex-col justify-between space-y-4";
+    card.innerHTML = `<div><div class="flex justify-between text-xs"><span class="font-bold text-emerald-400 uppercase">${q.protocol_name}</span><span class="px-2 py-0.5 rounded-full bg-purple-950 text-purple-300 text-[10px]">${q.category}</span></div><h3 class="font-bold text-base mt-2">${q.title}</h3><p class="text-xs text-zinc-400 mt-1">Reward: <span class="text-emerald-400 font-semibold">${q.reward_text}</span></p></div>`;
+    const row = document.createElement("div");
+    row.className = "grid grid-cols-2 gap-2.5 pt-2 border-t border-zinc-800";
+
+    const b1 = document.createElement("button");
+    b1.className = "py-2.5 rounded-xl sol-grad text-black font-bold text-xs";
+    b1.textContent = "Start Quest ↗";
+    b1.onclick = () => {
+      if (!wallet) return notify("Connect your Solana wallet first.", true);
+      started[id] = Date.now();
+      localStorage.setItem("sd_started_quests", JSON.stringify(started));
+      window.open(q.affiliate_url, "_blank");
+      renderQuests();
+      sbPatch(`/quests?id=eq.${id}`, { clicks_count: (q.clicks_count||0) + 1 });
+    };
+
+    const b2 = document.createElement("button");
+    if (done) {
+      b2.disabled = true;
+      b2.className = "py-2.5 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 text-xs font-bold";
+      b2.textContent = `✓ Verified (+${q.xp_value} XP)`;
+    } else if (!st) {
+      b2.className = "py-2.5 rounded-xl bg-zinc-900 text-zinc-500 text-xs font-semibold";
+      b2.textContent = "🔒 Start First";
+      b2.onclick = () => notify("Tap 'Start Quest ↗' first to open the partner platform!", true);
+    } else {
+      b2.className = "py-2.5 rounded-xl bg-zinc-800 border border-emerald-500/40 text-emerald-300 text-xs font-bold";
+      b2.textContent = `Verify (+${q.xp_value} XP)`;
+      b2.onclick = () => {
+        activeVerifyQuest = q;
+        el("vQuestTitle").textContent = `${q.protocol_name} (+${q.xp_value} XP)`;
+        el("vTxInput").value = "";
+        vModal.classList.remove("hidden");
+      };
+    }
+    row.append(b1, b2);
+    card.append(row);
+    el("questsBox").append(card);
+  });
+}
+
+async function loadAll() {
+  try {
+    quests = await sbGet("/quests?is_active=eq.true&order=id.asc");
+    el("statQuests").textContent = quests.length;
+
+    const subs = await sbGet("/submissions?select=id");
+    const users = await sbGet("/users?select=wallet_address,total_xp&order=total_xp.desc&limit=10");
+    el("statComps").textContent = subs.length;
+    el("statWallets").textContent = users.length;
+
+    await refreshUser();
+    renderQuests();
+
+    el("lbBody").innerHTML = !users.length
+      ? "<tr><td colspan='3' class='py-6 text-center text-zinc-500'>No Disciples yet.</td></tr>"
+      : users.map((r, i) => `<tr><td class='py-3 px-4 font-bold text-purple-300'>#${i+1}</td><td class='py-3 px-4 font-mono'>${r.wallet_address.slice(0,4)}...${r.wallet_address.slice(-4)}</td><td class='py-3 px-4 text-right font-bold text-emerald-400'>${r.total_xp} XP</td></tr>`).join("");
+  } catch (err) {
+    el("questsBox").innerHTML = `<div class='card p-4 text-red-400 text-xs md:col-span-2'>Load Error: ${err.message}</div>`;
+  }
+}
+
+fetch("https://api.coingecko.com/api/v3/simple/price?ids=solana,jupiter-exchange-solana&vs_currencies=usd")
+  .then(r => r.json()).then(d => {
+    if (d.solana) el("solTicker").textContent = "SOL $" + d.solana.usd;
+    if (d["jupiter-exchange-solana"]) el("jupTicker").textContent = "JUP $" + d["jupiter-exchange-solana"].usd.toFixed(3);
+  }).catch(() => {});
+
+loadAll();
