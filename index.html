@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SolanaDisciples | On-Chain Quest & Protocol Growth Engine</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
   <style>
     body {
       background-color: #07070a;
@@ -24,11 +23,6 @@
     .card-bg {
       background: linear-gradient(180deg, #13131a 0%, #0e0e13 100%);
       border: 1px solid #24242e;
-    }
-    .card-hover:hover {
-      border-color: #9945FF80;
-      transform: translateY(-1px);
-      transition: all 0.2s ease;
     }
   </style>
 </head>
@@ -60,7 +54,7 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <button id="openAdvertiserBtn" class="text-xs px-3 py-2 rounded-lg border border-purple-500/50 bg-purple-950/40 hover:bg-purple-900/50 text-purple-200 font-semibold transition">
+        <button id="openAdvertiserBtn" class="text-xs px-3 py-2 rounded-lg border border-purple-500/50 bg-purple-950/40 text-purple-200 font-semibold">
           Advertiser Portal
         </button>
         <button id="walletBtn" class="text-xs font-bold px-3.5 py-2 rounded-lg sol-gradient text-black shadow-lg">
@@ -86,7 +80,7 @@
       </p>
     </section>
 
-    <!-- Live Platform Analytics Bar (Honest Database Counts Only) -->
+    <!-- Live Platform Analytics Bar -->
     <section class="grid grid-cols-3 gap-3 text-center">
       <div class="card-bg rounded-xl p-3.5">
         <p id="statActiveQuests" class="text-lg sm:text-2xl font-extrabold text-white">—</p>
@@ -102,7 +96,7 @@
       </div>
     </section>
 
-    <!-- Enhanced Disciple User Dashboard -->
+    <!-- Disciple User Dashboard -->
     <section id="userStatsBar" class="hidden card-bg rounded-2xl p-5 space-y-4 border-purple-500/30">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="space-y-0.5">
@@ -120,7 +114,6 @@
         </div>
       </div>
 
-      <!-- XP Tier Progress Bar -->
       <div class="space-y-1">
         <div class="flex justify-between text-[11px] text-zinc-400">
           <span id="nextTierLabel">Progress to Acolyte (500 XP)</span>
@@ -131,10 +124,9 @@
         </div>
       </div>
 
-      <!-- Reward & Verification Log Toggle -->
       <div class="pt-2 border-t border-zinc-800/80 flex items-center justify-between text-xs">
         <span class="text-zinc-400">Verified Quests: <strong id="userQuestCount" class="text-white">0</strong></span>
-        <button id="toggleHistoryBtn" class="text-purple-400 hover:text-purple-300 font-semibold underline">
+        <button id="toggleHistoryBtn" class="text-purple-400 font-semibold underline">
           Reward & XP History ▾
         </button>
       </div>
@@ -143,10 +135,10 @@
       </div>
     </section>
 
-    <!-- Quest Discovery & Category Filter Bar -->
+    <!-- Ecosystem Campaigns -->
     <section class="space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h2 class="text-lg font-bold flex items-center gap-2">🔥 Ecosystem Campaigns</h2>
+        <h2 class="text-lg font-bold">🔥 Ecosystem Campaigns</h2>
         <div id="categoryFilters" class="flex items-center gap-1.5 overflow-x-auto pb-1">
           <button data-cat="ALL" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold sol-gradient text-black">All</button>
           <button data-cat="Trading Bot" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-zinc-400 border border-zinc-800">Trading Bots</button>
@@ -160,7 +152,7 @@
       </div>
     </section>
 
-    <!-- Upgraded Leaderboard -->
+    <!-- Leaderboard -->
     <section class="space-y-3">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-bold">🏆 Top Disciples Leaderboard</h2>
@@ -203,7 +195,7 @@
     <p>© 2026 SolanaDisciples • Self-Serve Solana User-Acquisition & Quest Platform</p>
   </footer>
 
-  <!-- SELF-SERVE ADVERTISER REVENUE ENGINE MODAL -->
+  <!-- ADVERTISER PORTAL MODAL -->
   <div id="advertiserModal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
     <div class="card-bg rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 relative my-8 border-purple-500/40">
       <button data-close="advertiserModal" class="modal-close absolute top-4 right-4 text-zinc-400 hover:text-white text-lg">✕</button>
@@ -214,17 +206,15 @@
         <p class="text-xs text-zinc-400">Launch a verified on-chain quest in 60 seconds or track your live campaign ROI.</p>
       </div>
 
-      <!-- Portal Tabs -->
       <div class="grid grid-cols-2 gap-2 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
         <button id="tabCreateCampaign" class="py-2 rounded-lg text-xs font-bold sol-gradient text-black">
           + Launch Campaign
         </button>
-        <button id="tabMyAnalytics" class="py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white">
+        <button id="tabMyAnalytics" class="py-2 rounded-lg text-xs font-semibold text-zinc-400">
           📊 My Campaign Analytics
         </button>
       </div>
 
-      <!-- TAB 1: Self-Serve Checkout & Auto-Launch -->
       <form id="campaignCheckoutForm" class="space-y-3 text-xs">
         <div>
           <label class="block text-zinc-400 mb-1">1. Select Campaign Package (USDC or SOL Equivalent)</label>
@@ -266,7 +256,6 @@
           </div>
         </div>
 
-        <!-- Treasury Payment Box -->
         <div class="bg-zinc-950 border border-emerald-500/30 rounded-xl p-3 space-y-1.5">
           <div class="flex justify-between items-center">
             <span class="text-zinc-400">2. Send Payment to Treasury (Solana):</span>
@@ -288,14 +277,13 @@
         </button>
       </form>
 
-      <!-- TAB 2: Advertiser Analytics Dashboard -->
       <div id="advertiserAnalyticsPanel" class="hidden space-y-3 text-xs">
         <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 flex items-center justify-between">
           <span class="text-zinc-400">Advertiser Wallet:</span>
           <span id="advWalletDisplay" class="font-mono text-emerald-400">Not Connected</span>
         </div>
         <div id="advCampaignsList" class="space-y-2.5 max-h-72 overflow-y-auto">
-          <p class="text-zinc-500 text-center py-6">Connect your wallet to view your campaign analytics and qualification rates.</p>
+          <p class="text-zinc-500 text-center py-6">Connect your wallet to view your campaign analytics.</p>
         </div>
       </div>
 
@@ -328,51 +316,60 @@
   </div>
 
   <script>
-    const SUPABASE_URL = "https://rhrdlejusbokjsgiajwe.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_CCa--9lgsbmPvggQ2VpofA_kZ0ahl2U";
-    const TREASURY_WALLET = "CtwX3zNWdS28RLkDWtDs1Sf9hW4nYo4Jor13T9jzUf99";
+    window.addEventListener("DOMContentLoaded", function () {
+      const SUPABASE_URL = "https://rhrdlejusbokjsgiajwe.supabase.co";
+      const SUPABASE_ANON_KEY = "sb_publishable_CCa--9lgsbmPvggQ2VpofA_kZ0ahl2U";
+      const TREASURY_WALLET = "CtwX3zNWdS28RLkDWtDs1Sf9hW4nYo4Jor13T9jzUf99";
 
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      const questsContainer = document.getElementById("questsContainer");
+      const leaderboardBody = document.getElementById("leaderboardBody");
 
-    let currentWallet = localStorage.getItem("sd_wallet") || "";
-    let startedQuests = JSON.parse(localStorage.getItem("sd_started_quests") || "{}");
-    let completedQuestIds = new Set();
-    let userSubmissionLogs = [];
-    let cachedQuests = [];
-    let activeCategory = "ALL";
+      if (!window.supabase) {
+        questsContainer.innerHTML = "<div class='card-bg rounded-xl p-6 text-center text-xs text-red-400 md:col-span-2'>Supabase client failed to load. Check internet connection and refresh.</div>";
+        return;
+      }
 
-    function getDiscipleTier(xp) {
-      if (xp >= 2000) return { name: "Temple Elder", next: 5000, pct: 100 };
-      if (xp >= 1000) return { name: "High Disciple", next: 2000, pct: Math.min(100, Math.round(((xp - 1000) / 1000) * 100)) };
-      if (xp >= 500) return { name: "Acolyte", next: 1000, pct: Math.min(100, Math.round(((xp - 500) / 500) * 100)) };
-      return { name: "Initiate", next: 500, pct: Math.min(100, Math.round((xp / 500) * 100)) };
-    }
+      const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    document.getElementById("openAdvertiserBtn").addEventListener("click", () => {
-      document.getElementById("advertiserModal").classList.remove("hidden");
-      document.getElementById("advWalletDisplay").textContent = currentWallet
-        ? `${currentWallet.slice(0, 6)}...${currentWallet.slice(-6)}`
-        : "Not Connected (Connect Wallet First)";
-    });
+      let currentWallet = localStorage.getItem("sd_wallet") || "";
+      let startedQuests = {};
+      try { startedQuests = JSON.parse(localStorage.getItem("sd_started_quests") || "{}"); } catch (e) {}
+      let completedQuestIds = new Set();
+      let userSubmissionLogs = [];
+      let cachedQuests = [];
+      let activeCategory = "ALL";
 
-    document.getElementById("walletBtn").addEventListener("click", connectWallet);
-    document.getElementById("toggleHistoryBtn").addEventListener("click", () => {
-      document.getElementById("xpHistoryList").classList.toggle("hidden");
-    });
+      function getDiscipleTier(xp) {
+        if (xp >= 2000) return { name: "Temple Elder", next: 5000, pct: 100 };
+        if (xp >= 1000) return { name: "High Disciple", next: 2000, pct: Math.min(100, Math.round(((xp - 1000) / 1000) * 100)) };
+        if (xp >= 500) return { name: "Acolyte", next: 1000, pct: Math.min(100, Math.round(((xp - 500) / 500) * 100)) };
+        return { name: "Initiate", next: 500, pct: Math.min(100, Math.round((xp / 500) * 100)) };
+      }
 
-    document.getElementById("copyTreasuryBtn").addEventListener("click", () => {
-      navigator.clipboard.writeText(TREASURY_WALLET);
-      alert("Treasury wallet copied!");
-    });
+      document.getElementById("openAdvertiserBtn").addEventListener("click", function () {
+        document.getElementById("advertiserModal").classList.remove("hidden");
+        document.getElementById("advWalletDisplay").textContent = currentWallet
+          ? currentWallet.slice(0, 6) + "..." + currentWallet.slice(-6)
+          : "Not Connected (Connect Wallet First)";
+      });
 
-    document.getElementById("pkgSelect").addEventListener("change", (e) => {
-      const parts = e.target.value.split("|");
-      document.getElementById("checkoutAmountDisplay").textContent = `$${parts[1]} USDC`;
-    });
+      document.getElementById("walletBtn").addEventListener("click", connectWallet);
+      document.getElementById("toggleHistoryBtn").addEventListener("click", function () {
+        document.getElementById("xpHistoryList").classList.toggle("hidden");
+      });
 
-    document.getElementById("tabCreateCampaign").addEventListener("click", () => {
-      document.getElementById("campaignCheckoutForm").classList.remove("hidden");
-      document.getElementById("advertiserAnalyticsPanel").classList.add("hidden");
-      document.getElementById("tabCreateCampaign").className = "py-2 rounded-lg text-xs font-bold sol-gradient text-black";
-      document.getElementById("tabMyAnalytics").className = "py-2 rounded-lg text-xs font-semibold text-zinc-400";
-    })
+      document.getElementById("copyTreasuryBtn").addEventListener("click", function () {
+        navigator.clipboard.writeText(TREASURY_WALLET);
+        alert("Treasury wallet copied!");
+      });
+
+      document.getElementById("pkgSelect").addEventListener("change", function (e) {
+        const parts = e.target.value.split("|");
+        document.getElementById("checkoutAmountDisplay").textContent = "$" + parts[1] + " USDC";
+      });
+
+      document.getElementById("tabCreateCampaign").addEventListener("click", function () {
+        document.getElementById("campaignCheckoutForm").classList.remove("hidden");
+        document.getElementById("advertiserAnalyticsPanel").classList.add("hidden");
+        document.getElementById("tabCreateCampaign").className = "py-2 rounded-lg text-xs font-bold sol-gradient text-black";
+        document.getElementById("tabMyAnalytics").className = "py-2 rounded-lg text-xs font-semibold t
