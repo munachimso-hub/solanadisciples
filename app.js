@@ -5,12 +5,34 @@ const HEADERS = { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Conten
 
 let wallet = localStorage.getItem("sd_wallet") || "";
 let started = JSON.parse(localStorage.getItem("sd_started_quests") || "{}");
-let doneIds = new Set(), quests = [], cat = "ALL";
+let doneIds = new Set(), quests = [], cat = "ALL", activeVerifyQuest = null;
 const el = id => document.getElementById(id);
+
+function notify(msg, isErr = false) {
+  let t = el("sdToast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "sdToast";
+    document.body.appendChild(t);
+  }
+  t.className = `fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl text-xs font-semibold shadow-2xl border max-w-sm w-[92%] text-center transition ${
+    isErr ? "bg-red-950/95 border-red-500/50 text-red-200" : "bg-zinc-900/95 border-emerald-500/50 text-emerald-300"
+  }`;
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.add("hidden"), 4000);
+}
+
+function extractTxHash(raw) {
+  const clean = raw.trim();
+  const match = clean.match(/([1-9A-HJ-NP-Za-km-z]{64,95})/);
+  return match ? match[1] : clean;
+}
 
 async function sbGet(path) {
   const r = await fetch(SB_URL + path, { headers: HEADERS });
-  if (!r.ok) throw new Error("HTTP " + r.status + ": " + await r.text());
+  if (!r.ok) throw new Error("HTTP " + r.status);
   return r.json();
 }
 async function sbPost(path, body, prefer = "return=minimal") {
@@ -21,9 +43,37 @@ async function sbPatch(path, body) {
   await fetch(SB_URL + path, { method: "PATCH", headers: HEADERS, body: JSON.stringify(body) }).catch(() => {});
 }
 
+// Create clean Verification Modal dynamically so index.html stays lightweight
+const vModal = document.createElement("div");
+vModal.id = "verifyModal";
+vModal.className = "hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4";
+vModal.innerHTML = `
+  <div class="card rounded-2xl max-w-md w-full p-5 space-y-4 relative border-emerald-500/30 text-xs">
+    <button id="closeVerifyBtn" class="absolute top-4 right-4 text-zinc-400 hover:text-white text-lg">✕</button>
+    <div class="space-y-1">
+      <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">On-Chain Proof of Action</span>
+      <h3 id="vQuestTitle" class="text-base font-extrabold text-white">Verify Quest</h3>
+      <p class="text-zinc-400">Paste your Solana Transaction Signature or Solscan TX link from completing this quest.</p>
+    </div>
+    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-1 text-[11px] text-zinc-400">
+      <p class="text-zinc-300 font-semibold">Where to find your TX Signature:</p>
+      <p>1. Open your wallet (Phantom / Solflare / Trojan) → <strong>Activity / History</strong>.</p>
+      <p>2. Tap your completed transaction → copy the <strong>Signature</strong> or <strong>Solscan link</strong>.</p>
+    </div>
+    <form id="verifyTxForm" class="space-y-3">
+      <input id="vTxInput" required placeholder="Paste TX signature or https://solscan.io/tx/..." class="w-full bg-zinc-950 border border-zinc-700 focus:border-emerald-400 outline-none rounded-xl p-3 text-white font-mono text-[11px]" />
+      <button type="submit" id="vSubmitBtn" class="w-full py-3 rounded-xl sol-grad text-black font-extrabold text-xs shadow-lg">
+        Confirm On-Chain & Claim XP ⚡
+      </button>
+    </form>
+  </div>
+`;
+document.body.appendChild(vModal);
+
+el("closeVerifyBtn").onclick = () => vModal.classList.add("hidden");
 el("openAdvBtn").onclick = () => el("advModal").classList.remove("hidden");
 el("closeAdvBtn").onclick = () => el("advModal").classList.add("hidden");
-el("copyBtn").onclick = () => { navigator.clipboard.writeText(TREASURY); alert("Treasury copied!"); };
+el("copyBtn").onclick = () => { navigator.clipboard.writeText(TREASURY); notify("Treasury wallet copied!"); };
 el("pkgSel").onchange = e => el("amtTxt").textContent = "$" + e.target.value.split("|")[1] + " USDC";
 el("histBtn").onclick = () => el("histList").classList.toggle("hidden");
 
@@ -52,25 +102,72 @@ el("walletBtn").onclick = async () => {
     const r = await window.solana.connect();
     wallet = r.publicKey.toString();
   } else {
-    const inp = prompt("Enter your Solana wallet address:");
-    if (!inp || inp.trim().length < 32) return alert("Invalid Solana address.");
+    const inp = prompt("Enter your Solana public wallet address:");
+    if (!inp || inp.trim().length < 32) return notify("Please enter a valid Solana address.", true);
     wallet = inp.trim();
   }
   localStorage.setItem("sd_wallet", wallet);
+  notify("Wallet connected!");
   await refreshUser();
   renderQuests();
 };
 
+// Handle User TX Verification Modal Submit
+el("verifyTxForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!activeVerifyQuest || !wallet) return;
+  const txSig = extractTxHash(el("vTxInput").value);
+  if (txSig.length < 60) return notify("Paste a valid Solana TX signature or Solscan link.", true);
+
+  const btn = el("vSubmitBtn");
+  btn.disabled = true;
+  btn.textContent = "Verifying on Solana Mainnet...";
+
+  try {
+    const vr = await fetch("/api/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ txSignature: txSig })
+    });
+    const vj = await vr.json();
+    if (!vj.verified) throw new Error(vj.error || "Transaction not found or failed on Solana.");
+
+    // 1. Ensure user exists first (prevents foreign-key error)
+    const u = await sbGet(`/users?wallet_address=eq.${wallet}&select=total_xp`);
+    const currXp = (u && u[0]) ? u[0].total_xp : 0;
+    await sbPost("/users?on_conflict=wallet_address", { wallet_address: wallet, total_xp: currXp }, "resolution=merge-duplicates");
+
+    // 2. Record quest completion
+    await sbPost("/submissions", { wallet_address: wallet, quest_id: Number(activeVerifyQuest.id), status: "verified" });
+
+    // 3. Award XP & update campaign completion counter
+    const nxtXp = currXp + Number(activeVerifyQuest.xp_value);
+    await sbPost("/users?on_conflict=wallet_address", { wallet_address: wallet, total_xp: nxtXp }, "resolution=merge-duplicates");
+    await sbPatch(`/quests?id=eq.${activeVerifyQuest.id}`, { completions_count: (activeVerifyQuest.completions_count || 0) + 1 });
+
+    vModal.classList.add("hidden");
+    el("verifyTxForm").reset();
+    notify(`Verified via Helius! +${activeVerifyQuest.xp_value} XP added.`);
+    await loadAll();
+  } catch (err) {
+    notify(err.message.includes("duplicate") ? "You already claimed this quest!" : err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Confirm On-Chain & Claim XP ⚡";
+  }
+};
+
+// Handle Advertiser Self-Serve Launch
 el("advForm").onsubmit = async e => {
   e.preventDefault();
-  if (!wallet) return alert("Connect wallet first.");
+  if (!wallet) return notify("Connect your wallet first.", true);
   el("pubBtn").disabled = true; el("pubBtn").textContent = "Verifying TX...";
   try {
     const [tier, amt, xp] = el("pkgSel").value.split("|");
-    const tx = el("advTx").value.trim();
+    const tx = extractTxHash(el("advTx").value);
     const vr = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ txSignature: tx }) });
     const vj = await vr.json();
-    if (!vj.verified) throw new Error(vj.error || "TX not verified.");
+    if (!vj.verified) throw new Error(vj.error || "Payment TX not verified.");
 
     await sbPost("/advertiser_orders", {
       advertiser_wallet: wallet, protocol_name: el("advName").value.trim(), quest_title: el("advTitle").value.trim(),
@@ -82,10 +179,11 @@ el("advForm").onsubmit = async e => {
       reward_text: el("advReward").value.trim(), xp_value: Number(xp), affiliate_url: el("advUrl").value.trim(),
       verification_type: "tx_count", is_sponsored_b2b: true, is_active: true, advertiser_wallet: wallet, tx_signature: tx
     });
-    alert("Campaign verified and LIVE!");
+    notify("Campaign verified and LIVE!");
     el("advForm").reset();
+    el("advModal").classList.add("hidden");
     await loadAll();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message, true); }
   el("pubBtn").disabled = false; el("pubBtn").textContent = "Verify On-Chain & Publish Now ⚡";
 };
 
@@ -125,7 +223,7 @@ function renderQuests() {
     b1.className = "py-2.5 rounded-xl sol-grad text-black font-bold text-xs";
     b1.textContent = "Start Quest ↗";
     b1.onclick = () => {
-      if (!wallet) return alert("Connect wallet first.");
+      if (!wallet) return notify("Connect your Solana wallet first.", true);
       started[id] = Date.now();
       localStorage.setItem("sd_started_quests", JSON.stringify(started));
       window.open(q.affiliate_url, "_blank");
@@ -141,26 +239,15 @@ function renderQuests() {
     } else if (!st) {
       b2.className = "py-2.5 rounded-xl bg-zinc-900 text-zinc-500 text-xs font-semibold";
       b2.textContent = "🔒 Start First";
-      b2.onclick = () => alert("Tap Start Quest first!");
+      b2.onclick = () => notify("Tap 'Start Quest ↗' first to open the partner platform!", true);
     } else {
       b2.className = "py-2.5 rounded-xl bg-zinc-800 border border-emerald-500/40 text-emerald-300 text-xs font-bold";
       b2.textContent = `Verify (+${q.xp_value} XP)`;
-      b2.onclick = async () => {
-        const wait = 10 - Math.floor((Date.now() - started[id]) / 1000);
-        if (wait > 0) return alert(`Wait ${wait}s after launching partner link.`);
-        b2.disabled = true; b2.textContent = "Checking...";
-        try {
-          const vr = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ walletAddress: wallet }) });
-          const vj = await vr.json();
-          if (!vj.verified) throw new Error(vj.error || "Helius check failed.");
-          await sbPost("/submissions", { wallet_address: wallet, quest_id: id, status: "verified" });
-          const u = await sbGet(`/users?wallet_address=eq.${wallet}&select=total_xp`);
-          const nxt = ((u && u[0]) ? u[0].total_xp : 0) + Number(q.xp_value);
-          await sbPost("/users?on_conflict=wallet_address", { wallet_address: wallet, total_xp: nxt }, "resolution=merge-duplicates");
-          await sbPatch(`/quests?id=eq.${id}`, { completions_count: (q.completions_count||0) + 1 });
-          alert(`Verified! +${q.xp_value} XP added.`);
-          await loadAll();
-        } catch (err) { alert(err.message); b2.disabled = false; b2.textContent = `Verify (+${q.xp_value} XP)`; }
+      b2.onclick = () => {
+        activeVerifyQuest = q;
+        el("vQuestTitle").textContent = `${q.protocol_name} (+${q.xp_value} XP)`;
+        el("vTxInput").value = "";
+        vModal.classList.remove("hidden");
       };
     }
     row.append(b1, b2);
