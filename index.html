@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SolanaDisciples | On-Chain Quest & Protocol Growth Engine</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { background:#07070a; color:#f4f4f5; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
     .sol-grad { background:linear-gradient(135deg,#9945FF 0%,#14F195 100%); }
@@ -149,32 +148,50 @@
   </div>
 
   <script>
-    const SB_URL = "https://rhrdlejusbokjsgiajwe.supabase.co";
+    const SB_URL = "https://rhrdlejusbokjsgiajwe.supabase.co/rest/v1";
     const SB_KEY = "sb_publishable_CCa--9lgsbmPvggQ2VpofA_kZ0ahl2U";
     const TREASURY = "CtwX3zNWdS28RLkDWtDs1Sf9hW4nYo4Jor13T9jzUf99";
-    const db = window.supabase.createClient(SB_URL, SB_KEY);
+    const HEADERS = { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json" };
 
     let wallet = localStorage.getItem("sd_wallet") || "";
     let started = JSON.parse(localStorage.getItem("sd_started_quests") || "{}");
     let doneIds = new Set(), quests = [], cat = "ALL";
+    const el = id => document.getElementById(id);
 
-    const $ = id => document.getElementById(id);
+    async function sbGet(path) {
+      const r = await fetch(SB_URL + path, { headers: HEADERS });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }
+    async function sbPost(path, body, prefer = "return=minimal") {
+      const r = await fetch(SB_URL + path, {
+        method: "POST",
+        headers: { ...HEADERS, "Prefer": prefer },
+        body: JSON.stringify(body)
+      });
+      if (!r.ok) throw new Error(await r.text());
+    }
+    async function sbPatch(path, body) {
+      await fetch(SB_URL + path, { method: "PATCH", headers: HEADERS, body: JSON.stringify(body) }).catch(()=>{});
+    }
 
-    $("openAdvBtn").onclick = () => $("advModal").classList.remove("hidden");
-    $("closeAdvBtn").onclick = () => $("advModal").classList.add("hidden");
-    $("copyBtn").onclick = () => { navigator.clipboard.writeText(TREASURY); alert("Treasury copied!"); };
-    $("pkgSel").onchange = e => $("amtTxt").textContent = "$" + e.target.value.split("|")[1] + " USDC";
-    $("histBtn").onclick = () => $("histList").classList.toggle("hidden");
+    el("openAdvBtn").onclick = () => el("advModal").classList.remove("hidden");
+    el("closeAdvBtn").onclick = () => el("advModal").classList.add("hidden");
+    el("copyBtn").onclick = () => { navigator.clipboard.writeText(TREASURY); alert("Treasury copied!"); };
+    el("pkgSel").onchange = e => el("amtTxt").textContent = "$" + e.target.value.split("|")[1] + " USDC";
+    el("histBtn").onclick = () => el("histList").classList.toggle("hidden");
 
-    $("tabLaunch").onclick = () => { $("advForm").classList.remove("hidden"); $("advAnalytics").classList.add("hidden"); };
-    $("tabStats").onclick = async () => {
-      $("advForm").classList.add("hidden");
-      $("advAnalytics").classList.remove("hidden");
-      if (!wallet) return $("advAnalytics").innerHTML = "<p class='text-zinc-500 text-center py-4'>Connect wallet first.</p>";
-      const { data } = await db.from("quests").select("*").eq("advertiser_wallet", wallet);
-      $("advAnalytics").innerHTML = (!data || !data.length)
-        ? "<p class='text-zinc-500 text-center py-4'>No campaigns launched yet.</p>"
-        : data.map(q => `<div class='bg-zinc-950 border border-zinc-800 p-3 rounded-xl'><div class='font-bold text-white'>${q.protocol_name}</div><div class='text-zinc-400'>${q.title}</div><div class='text-emerald-400 mt-1'>Clicks: ${q.clicks_count||0} • Verified: ${q.completions_count||0}</div></div>`).join("");
+    el("tabLaunch").onclick = () => { el("advForm").classList.remove("hidden"); el("advAnalytics").classList.add("hidden"); };
+    el("tabStats").onclick = async () => {
+      el("advForm").classList.add("hidden");
+      el("advAnalytics").classList.remove("hidden");
+      if (!wallet) return el("advAnalytics").innerHTML = "<p class='text-zinc-500 text-center py-4'>Connect wallet first.</p>";
+      try {
+        const data = await sbGet(`/quests?advertiser_wallet=eq.${wallet}&select=*`);
+        el("advAnalytics").innerHTML = (!data || !data.length)
+          ? "<p class='text-zinc-500 text-center py-4'>No campaigns launched yet.</p>"
+          : data.map(q => `<div class='bg-zinc-950 border border-zinc-800 p-3 rounded-xl'><div class='font-bold text-white'>${q.protocol_name}</div><div class='text-zinc-400'>${q.title}</div><div class='text-emerald-400 mt-1'>Clicks: ${q.clicks_count||0} • Verified: ${q.completions_count||0}</div></div>`).join("");
+      } catch (e) { el("advAnalytics").innerHTML = "<p class='text-red-400 text-center py-4'>Error loading analytics.</p>"; }
     };
 
     document.querySelectorAll(".cat-btn").forEach(b => b.onclick = () => {
@@ -184,7 +201,7 @@
       renderQuests();
     });
 
-    $("walletBtn").onclick = async () => {
+    el("walletBtn").onclick = async () => {
       if (window.solana?.isPhantom) {
         const r = await window.solana.connect();
         wallet = r.publicKey.toString();
@@ -198,63 +215,63 @@
       renderQuests();
     };
 
-    $("advForm").onsubmit = async e => {
+    el("advForm").onsubmit = async e => {
       e.preventDefault();
       if (!wallet) return alert("Connect wallet first.");
-      $("pubBtn").disabled = true; $("pubBtn").textContent = "Verifying TX...";
+      el("pubBtn").disabled = true; el("pubBtn").textContent = "Verifying TX...";
       try {
-        const [tier, amt, xp] = $("pkgSel").value.split("|");
-        const tx = $("advTx").value.trim();
+        const [tier, amt, xp] = el("pkgSel").value.split("|");
+        const tx = el("advTx").value.trim();
         const vr = await fetch("/api/verify", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ txSignature: tx }) });
         const vj = await vr.json();
         if (!vj.verified) throw new Error(vj.error || "TX not verified.");
 
-        await db.from("advertiser_orders").insert({
-          advertiser_wallet: wallet, protocol_name: $("advName").value.trim(), quest_title: $("advTitle").value.trim(),
-          category: "Sponsored", target_url: $("advUrl").value.trim(), reward_text: $("advReward").value.trim(),
+        await sbPost("/advertiser_orders", {
+          advertiser_wallet: wallet, protocol_name: el("advName").value.trim(), quest_title: el("advTitle").value.trim(),
+          category: "Sponsored", target_url: el("advUrl").value.trim(), reward_text: el("advReward").value.trim(),
           package_tier: tier, amount_usdc: Number(amt), tx_signature: tx
         });
-        await db.from("quests").insert({
-          protocol_name: $("advName").value.trim(), title: $("advTitle").value.trim(), category: "Sponsored",
-          reward_text: $("advReward").value.trim(), xp_value: Number(xp), affiliate_url: $("advUrl").value.trim(),
+        await sbPost("/quests", {
+          protocol_name: el("advName").value.trim(), title: el("advTitle").value.trim(), category: "Sponsored",
+          reward_text: el("advReward").value.trim(), xp_value: Number(xp), affiliate_url: el("advUrl").value.trim(),
           verification_type: "tx_count", is_sponsored_b2b: true, is_active: true, advertiser_wallet: wallet, tx_signature: tx
         });
         alert("Campaign verified and LIVE!");
-        $("advForm").reset();
+        el("advForm").reset();
         await loadAll();
       } catch (err) { alert(err.message); }
-      $("pubBtn").disabled = false; $("pubBtn").textContent = "Verify On-Chain & Publish Now ⚡";
+      el("pubBtn").disabled = false; el("pubBtn").textContent = "Verify On-Chain & Publish Now ⚡";
     };
 
     async function refreshUser() {
       if (!wallet) return;
-      $("walletBtn").textContent = wallet.slice(0,4) + "..." + wallet.slice(-4);
-      $("userBar").classList.remove("hidden");
-      $("addrTxt").textContent = wallet.slice(0,6) + "..." + wallet.slice(-6);
+      el("walletBtn").textContent = wallet.slice(0,4) + "..." + wallet.slice(-4);
+      el("userBar").classList.remove("hidden");
+      el("addrTxt").textContent = wallet.slice(0,6) + "..." + wallet.slice(-6);
 
-      const u = await db.from("users").select("total_xp").eq("wallet_address", wallet).maybeSingle();
-      const xp = u.data ? u.data.total_xp : 0;
-      $("xpTxt").textContent = xp + " XP";
-      $("rankBadge").textContent = xp >= 1000 ? "High Disciple" : xp >= 500 ? "Acolyte" : "Initiate";
-      $("xpBar").style.width = Math.min(100, Math.round((xp / 500) * 100)) + "%";
+      const u = await sbGet(`/users?wallet_address=eq.${wallet}&select=total_xp`);
+      const xp = (u && u[0]) ? u[0].total_xp : 0;
+      el("xpTxt").textContent = xp + " XP";
+      el("rankBadge").textContent = xp >= 1000 ? "High Disciple" : xp >= 500 ? "Acolyte" : "Initiate";
+      el("xpBar").style.width = Math.min(100, Math.round((xp / 500) * 100)) + "%";
 
-      const s = await db.from("submissions").select("quest_id, created_at").eq("wallet_address", wallet);
-      doneIds = new Set((s.data || []).map(x => Number(x.quest_id)));
-      $("qCount").textContent = doneIds.size;
-      $("histList").innerHTML = (s.data && s.data.length)
-        ? s.data.map(x => `<div>✓ Quest #${x.quest_id} verified</div>`).join("")
+      const s = await sbGet(`/submissions?wallet_address=eq.${wallet}&select=quest_id,created_at`);
+      doneIds = new Set((s || []).map(x => Number(x.quest_id)));
+      el("qCount").textContent = doneIds.size;
+      el("histList").innerHTML = (s && s.length)
+        ? s.map(x => `<div>✓ Quest #${x.quest_id} verified</div>`).join("")
         : "<div class='text-zinc-500'>No verified quests yet.</div>";
     }
 
     function renderQuests() {
       const list = cat === "ALL" ? quests : quests.filter(q => q.category === cat);
-      if (!list.length) { $("questsBox").innerHTML = "<div class='card rounded-xl p-6 text-center text-xs text-zinc-400 md:col-span-2'>No quests in this category.</div>"; return; }
-      $("questsBox").innerHTML = "";
+      if (!list.length) { el("questsBox").innerHTML = "<div class='card rounded-xl p-6 text-center text-xs text-zinc-400 md:col-span-2'>No quests in this category.</div>"; return; }
+      el("questsBox").innerHTML = "";
       list.forEach(q => {
         const id = Number(q.id), done = doneIds.has(id), st = started[id] > 0;
-        const el = document.createElement("div");
-        el.className = "card rounded-2xl p-5 flex flex-col justify-between space-y-4";
-        el.innerHTML = `<div><div class="flex justify-between text-xs"><span class="font-bold text-emerald-400 uppercase">${q.protocol_name}</span><span class="px-2 py-0.5 rounded-full bg-purple-950 text-purple-300 text-[10px]">${q.category}</span></div><h3 class="font-bold text-base mt-2">${q.title}</h3><p class="text-xs text-zinc-400 mt-1">Reward: <span class="text-emerald-400 font-semibold">${q.reward_text}</span></p></div>`;
+        const card = document.createElement("div");
+        card.className = "card rounded-2xl p-5 flex flex-col justify-between space-y-4";
+        card.innerHTML = `<div><div class="flex justify-between text-xs"><span class="font-bold text-emerald-400 uppercase">${q.protocol_name}</span><span class="px-2 py-0.5 rounded-full bg-purple-950 text-purple-300 text-[10px]">${q.category}</span></div><h3 class="font-bold text-base mt-2">${q.title}</h3><p class="text-xs text-zinc-400 mt-1">Reward: <span class="text-emerald-400 font-semibold">${q.reward_text}</span></p></div>`;
         const row = document.createElement("div");
         row.className = "grid grid-cols-2 gap-2.5 pt-2 border-t border-zinc-800";
 
@@ -267,7 +284,7 @@
           localStorage.setItem("sd_started_quests", JSON.stringify(started));
           window.open(q.affiliate_url, "_blank");
           renderQuests();
-          db.from("quests").update({ clicks_count: (q.clicks_count||0) + 1 }).eq("id", id).then(()=>{});
+          sbPatch(`/quests?id=eq.${id}`, { clicks_count: (q.clicks_count||0) + 1 });
         };
 
         const b2 = document.createElement("button");
@@ -290,30 +307,20 @@
               const vr = await fetch("/api/verify", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ walletAddress: wallet }) });
               const vj = await vr.json();
               if (!vj.verified) throw new Error(vj.error || "Helius check failed.");
-              const ins = await db.from("submissions").insert({ wallet_address: wallet, quest_id: id, status: "verified" });
-              if (ins.error) throw ins.error;
-              const u = await db.from("users").select("total_xp").eq("wallet_address", wallet).maybeSingle();
-              const nxt = (u.data ? u.data.total_xp : 0) + Number(q.xp_value);
-              await db.from("users").upsert({ wallet_address: wallet, total_xp: nxt }, { onConflict: "wallet_address" });
-              await db.from("quests").update({ completions_count: (q.completions_count||0) + 1 }).eq("id", id);
+              await sbPost("/submissions", { wallet_address: wallet, quest_id: id, status: "verified" });
+              const u = await sbGet(`/users?wallet_address=eq.${wallet}&select=total_xp`);
+              const nxt = ((u && u[0]) ? u[0].total_xp : 0) + Number(q.xp_value);
+              await sbPost("/users?on_conflict=wallet_address", { wallet_address: wallet, total_xp: nxt }, "resolution=merge-duplicates");
+              await sbPatch(`/quests?id=eq.${id}`, { completions_count: (q.completions_count||0) + 1 });
               alert(`Verified! +${q.xp_value} XP added.`);
               await loadAll();
             } catch (err) { alert(err.message); b2.disabled = false; b2.textContent = `Verify (+${q.xp_value} XP)`; }
           };
         }
         row.append(b1, b2);
-        el.append(row);
-        $("questsBox").append(el);
+        card.append(row);
+        el("questsBox").append(card);
       });
     }
 
     async function loadAll() {
-      const qRes = await db.from("quests").select("*").eq("is_active", true).order("id", { ascending: true });
-      if (qRes.error) { $("questsBox").innerHTML = `<div class='card p-4 text-red-400 text-xs md:col-span-2'>Error: ${qRes.error.message}</div>`; return; }
-      quests = qRes.data || [];
-      $("statQuests").textContent = quests.length;
-
-      const sCnt = await db.from("submissions").select("*", { count: "exact", head: true });
-      const uCnt = await db.from("users").select("*", { count: "exact", head: true });
-      $("statComps").textContent = sCnt.error ? "Unavailable" : (sCnt.count ?? 0);
-      $("statWallets").textContent = uCnt.erro
