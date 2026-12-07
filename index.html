@@ -15,8 +15,15 @@
 <body class="min-h-screen flex flex-col justify-between">
   <div class="bg-zinc-950 border-b border-zinc-900 py-1.5 px-4 text-[11px] text-zinc-400">
     <div class="max-w-5xl mx-auto flex items-center justify-between gap-3 overflow-x-auto whitespace-nowrap">
-      <div><span class="text-emerald-400 font-bold">● LIVE:</span> <span id="solTicker">SOL Mainnet</span> • <span id="jupTicker">JUP</span></div>
-      <span class="text-purple-400">Server-Side Helius Verification</span>
+      <div class="flex items-center gap-2">
+        <span class="text-emerald-400 font-bold">● LIVE:</span>
+        <span id="solPriceTicker">SOL: Loading...</span>
+        <span>•</span>
+        <span id="jupPriceTicker">JUP: Loading...</span>
+        <span>•</span>
+        <span id="bonkPriceTicker">BONK: Loading...</span>
+      </div>
+      <span class="text-purple-400">Cryptographic Ed25519 + Helius Verification</span>
     </div>
   </div>
 
@@ -76,7 +83,7 @@
         </div>
       </div>
       <div id="questsBox" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="card rounded-xl p-6 text-center text-xs text-zinc-400 md:col-span-2">Loading campaigns...</div>
+        <div class="card rounded-xl p-6 text-center text-xs text-zinc-400 md:col-span-2">Loading active campaigns...</div>
       </div>
     </section>
 
@@ -97,8 +104,8 @@
 
   <footer class="border-t border-zinc-900 py-5 px-4 text-center text-xs text-zinc-500 space-y-2">
     <div class="flex justify-center gap-4 text-zinc-400">
-      <button onclick="alert('SolanaDisciples connects Solana protocols with Helius-verified on-chain users.')" class="hover:text-white">About</button>
-      <button onclick="alert('Only wallets with verified Solana Mainnet history qualify for XP and partner rebates.')" class="hover:text-white">Policy</button>
+      <button onclick="alert('SolanaDisciples connects Solana protocols with cryptographically verified on-chain users.')" class="hover:text-white">About</button>
+      <button onclick="alert('Requires wallet signature auth and confirmed Solana Mainnet transaction proof.')" class="hover:text-white">Policy</button>
       <a href="https://x.com/SolanaDisciples" target="_blank" class="hover:text-white">X (@SolanaDisciples)</a>
       <a href="https://t.me/SolanaDisciples" target="_blank" class="hover:text-white">Telegram</a>
     </div>
@@ -117,21 +124,22 @@
         <select id="pkgSel" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white font-semibold">
           <option value="Starter|99|150">Starter — $99 USDC (150 XP Quest)</option>
           <option value="Featured|250|250" selected>Featured — $250 USDC (Top Slot + X/TG Blast)</option>
-          <option value="Growth|500|400">Growth Partner — $500 USDC (Priority Banner)</option>
+          <option value="Growth Partner|500|400">Growth Partner — $500 USDC (Priority Banner)</option>
         </select>
         <input id="advName" required placeholder="Protocol Name (e.g. Kamino)" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white" />
         <input id="advTitle" required placeholder="Quest Action (e.g. Swap $25+ on DEX)" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white" />
         <input id="advUrl" type="url" required placeholder="Target URL (https://...)" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white" />
         <input id="advReward" required placeholder="User Reward (e.g. 250 XP + 15% Rebate)" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white" />
+        <input id="advProgram" placeholder="Optional: Solana Program ID to enforce on-chain" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white font-mono text-[11px]" />
         <div class="bg-zinc-950 border border-emerald-500/30 rounded-lg p-2.5 space-y-1">
-          <div class="flex justify-between"><span class="text-zinc-400">Send USDC/SOL to Treasury:</span><span id="amtTxt" class="text-emerald-400 font-bold">$250 USDC</span></div>
+          <div class="flex justify-between"><span class="text-zinc-400">Send exact USDC (Solana) to Treasury:</span><span id="amtTxt" class="text-emerald-400 font-bold">$250 USDC</span></div>
           <div class="flex items-center justify-between gap-2 bg-black p-1.5 rounded">
             <code class="text-[10px] text-emerald-400 break-all">CtwX3zNWdS28RLkDWtDs1Sf9hW4nYo4Jor13T9jzUf99</code>
             <button type="button" id="copyBtn" class="px-2 py-1 bg-zinc-800 rounded text-[10px]">Copy</button>
           </div>
         </div>
-        <input id="advTx" required placeholder="Paste Solana Payment TX Signature..." class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white font-mono text-[11px]" />
-        <button type="submit" id="pubBtn" class="w-full py-2.5 rounded-xl sol-grad text-black font-extrabold">Verify On-Chain & Publish Now ⚡</button>
+        <input id="advTx" required placeholder="Paste Solana USDC Payment TX Signature..." class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-white font-mono text-[11px]" />
+        <button type="submit" id="pubBtn" class="w-full py-2.5 rounded-xl sol-grad text-black font-extrabold">Verify USDC Payment & Publish ⚡</button>
       </form>
       <div id="advAnalytics" class="hidden space-y-2 max-h-64 overflow-y-auto"></div>
     </div>
