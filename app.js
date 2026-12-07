@@ -43,7 +43,6 @@ async function sbPatch(path, body) {
   await fetch(SB_URL + path, { method: "PATCH", headers: HEADERS, body: JSON.stringify(body) }).catch(() => {});
 }
 
-// Create clean Verification Modal dynamically so index.html stays lightweight
 const vModal = document.createElement("div");
 vModal.id = "verifyModal";
 vModal.className = "hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4";
@@ -112,7 +111,6 @@ el("walletBtn").onclick = async () => {
   renderQuests();
 };
 
-// Handle User TX Verification Modal Submit
 el("verifyTxForm").onsubmit = async e => {
   e.preventDefault();
   if (!activeVerifyQuest || !wallet) return;
@@ -127,20 +125,26 @@ el("verifyTxForm").onsubmit = async e => {
     const vr = await fetch("/api/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ txSignature: txSig })
+      body: JSON.stringify({
+        walletAddress: wallet,
+        txSignature: txSig,
+        requiredProgramId: activeVerifyQuest.program_id || null
+      })
     });
     const vj = await vr.json();
     if (!vj.verified) throw new Error(vj.error || "Transaction not found or failed on Solana.");
 
-    // 1. Ensure user exists first (prevents foreign-key error)
     const u = await sbGet(`/users?wallet_address=eq.${wallet}&select=total_xp`);
     const currXp = (u && u[0]) ? u[0].total_xp : 0;
     await sbPost("/users?on_conflict=wallet_address", { wallet_address: wallet, total_xp: currXp }, "resolution=merge-duplicates");
 
-    // 2. Record quest completion
-    await sbPost("/submissions", { wallet_address: wallet, quest_id: Number(activeVerifyQuest.id), status: "verified" });
+    await sbPost("/submissions", {
+      wallet_address: wallet,
+      quest_id: Number(activeVerifyQuest.id),
+      tx_signature: txSig,
+      status: "verified"
+    });
 
-    // 3. Award XP & update campaign completion counter
     const nxtXp = currXp + Number(activeVerifyQuest.xp_value);
     await sbPost("/users?on_conflict=wallet_address", { wallet_address: wallet, total_xp: nxtXp }, "resolution=merge-duplicates");
     await sbPatch(`/quests?id=eq.${activeVerifyQuest.id}`, { completions_count: (activeVerifyQuest.completions_count || 0) + 1 });
@@ -150,14 +154,20 @@ el("verifyTxForm").onsubmit = async e => {
     notify(`Verified via Helius! +${activeVerifyQuest.xp_value} XP added.`);
     await loadAll();
   } catch (err) {
-    notify(err.message.includes("duplicate") ? "You already claimed this quest!" : err.message, true);
+    const msg = err.message || "";
+    if (msg.includes("submissions_tx_signature_unique")) {
+      notify("This transaction signature has already been used.", true);
+    } else if (msg.includes("duplicate")) {
+      notify("You already claimed this quest!", true);
+    } else {
+      notify(msg, true);
+    }
   } finally {
     btn.disabled = false;
     btn.textContent = "Confirm On-Chain & Claim XP ⚡";
   }
 };
 
-// Handle Advertiser Self-Serve Launch
 el("advForm").onsubmit = async e => {
   e.preventDefault();
   if (!wallet) return notify("Connect your wallet first.", true);
@@ -165,7 +175,11 @@ el("advForm").onsubmit = async e => {
   try {
     const [tier, amt, xp] = el("pkgSel").value.split("|");
     const tx = extractTxHash(el("advTx").value);
-    const vr = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ txSignature: tx }) });
+    const vr = await fetch("/api/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ walletAddress: wallet, txSignature: tx, maxAgeMinutes: 60 })
+    });
     const vj = await vr.json();
     if (!vj.verified) throw new Error(vj.error || "Payment TX not verified.");
 
